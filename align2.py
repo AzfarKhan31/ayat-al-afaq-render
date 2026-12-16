@@ -26,8 +26,11 @@ def align_ayah(path, ss, ee, words):
     wav=load(path, ss, ee-ss)
     with torch.inference_mode():
         ems=[]
-        for s in range(0,len(wav),20*sr):
-            iv=proc(wav[s:s+20*sr].numpy(),sampling_rate=sr,return_tensors="pt").input_values
+        C=20*sr; st=list(range(0,len(wav),C))
+        if len(st)>1 and len(wav)-st[-1]<400: st.pop()  # fold a sub-frame tail into the previous chunk
+        for i,s in enumerate(st):
+            e=st[i+1] if i+1<len(st) else len(wav)
+            iv=proc(wav[s:e].numpy(),sampling_rate=sr,return_tensors="pt").input_values
             ems.append(torch.log_softmax(mod(iv).logits[0],-1))
     em=torch.cat(ems); fps=em.shape[0]/(len(wav)/sr)
     sep=vocab['|']; toks=[]; spans=[]
@@ -69,8 +72,11 @@ def _emit(path, ss, ee):
     wav=load(path, ss, ee-ss)
     with torch.inference_mode():
         ems=[]
-        for s in range(0,len(wav),20*sr):
-            iv=proc(wav[s:s+20*sr].numpy(),sampling_rate=sr,return_tensors="pt").input_values
+        C=20*sr; st=list(range(0,len(wav),C))
+        if len(st)>1 and len(wav)-st[-1]<400: st.pop()  # fold a sub-frame tail into the previous chunk
+        for i,s in enumerate(st):
+            e=st[i+1] if i+1<len(st) else len(wav)
+            iv=proc(wav[s:e].numpy(),sampling_rate=sr,return_tensors="pt").input_values
             ems.append(torch.log_softmax(mod(iv).logits[0],-1))
     em=torch.cat(ems); return em, em.shape[0]/(len(wav)/sr)
 def _greedy(em, f0, f1, proc):
