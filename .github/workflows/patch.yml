@@ -1,0 +1,42 @@
+name: patch-seg0
+on:
+  workflow_dispatch:
+    inputs:
+      surah: {required: true}
+      name: {required: true}
+      runid: {required: true}
+      seg0dur: {required: true}
+      frames: {required: true}
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: final-${{ inputs.surah }}
+          run-id: ${{ inputs.runid }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: in
+      - name: splice
+        env: {GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}"}
+        run: |
+          set -euo pipefail
+          sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null
+          gh release download inputs -R ${{ github.repository }} -p "seg000-${{ inputs.surah }}.mp4" -D .
+          N=${{ inputs.name }}
+          ffmpeg -v error -ss ${{ inputs.seg0dur }} -i in/$N -map 0:v -c copy tail.mp4
+          printf "file 'seg000-${{ inputs.surah }}.mp4'\nfile 'tail.mp4'\n" > l.txt
+          ffmpeg -v error -f concat -safe 0 -i l.txt -c copy v.mp4
+          mkdir out
+          ffmpeg -v error -i v.mp4 -i in/$N -map 0:v -map 1:a -c copy -movflags +faststart out/$N
+          rm tail.mp4 v.mp4
+          F=$(ffprobe -v error -count_packets -select_streams v -show_entries stream=nb_read_packets -of csv=p=0 out/$N)
+          echo "frames $F"; ffprobe -v error -show_entries format=duration -of csv=p=0 out/$N
+          test "$F" = "${{ inputs.frames }}"
+          cp in/$N.segs.json out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: final-${{ inputs.surah }}-patched
+          path: out
+          retention-days: 30
+          compression-level: 0
