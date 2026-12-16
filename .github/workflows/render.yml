@@ -1,0 +1,67 @@
+name: render-surah
+on:
+  workflow_dispatch:
+    inputs:
+      surah: {description: 'Surah number, 3 digits', required: true}
+      name: {description: 'Output file name', required: true}
+      seglen: {default: '60'}
+      crf: {default: '24'}
+      loopdur: {default: '184.23073'}
+permissions:
+  contents: read
+  actions: read
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  shard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '20'}
+      - run: ./setup.sh
+      - name: inputs
+        run: |
+          gh release download inputs -p "proj-${{ inputs.surah }}.tar" -p loopA.mp4 -D in
+          mkdir proj && tar -xf in/proj-${{ inputs.surah }}.tar -C proj
+      - name: render shard
+        run: python3 render.py proj --loop in/loopA.mp4 --loopdur ${{ inputs.loopdur }} --out out/${{ inputs.name }} --crf ${{ inputs.crf }} --seglen ${{ inputs.seglen }} --shard ${{ matrix.shard }} --nshards 16
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seg-${{ matrix.shard }}
+          path: |
+            out/${{ inputs.name }}.work/seg*.mp4
+            out/${{ inputs.name }}.work/seg*.ok
+          retention-days: 3
+          compression-level: 0
+  join:
+    needs: shard
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '20'}
+      - run: ./setup.sh
+      - name: inputs
+        run: |
+          gh release download inputs -p "proj-${{ inputs.surah }}.tar" -p loopA.mp4 -D in
+          mkdir proj && tar -xf in/proj-${{ inputs.surah }}.tar -C proj
+      - uses: actions/download-artifact@v4
+        with: {pattern: 'seg-*', merge-multiple: true, path: 'out/${{ inputs.name }}.work'}
+      - name: join
+        run: |
+          python3 render.py proj --loop in/loopA.mp4 --loopdur ${{ inputs.loopdur }} --out out/${{ inputs.name }} --crf ${{ inputs.crf }} --seglen ${{ inputs.seglen }} --concat-only
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: final-${{ inputs.surah }}
+          path: |
+            out/${{ inputs.name }}
+            out/${{ inputs.name }}.segs.json
+          retention-days: 30
+          compression-level: 0
