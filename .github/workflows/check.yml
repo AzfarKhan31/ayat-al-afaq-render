@@ -1,0 +1,42 @@
+name: check-video
+on:
+  workflow_dispatch:
+    inputs:
+      surah: {description: 'Asset id, e.g. ziyadi-003', required: true}
+      run: {description: 'render-surah run id that holds the final video', required: true}
+permissions:
+  contents: read
+  actions: read
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  shard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      matrix:
+        shard: [0,1,2,3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.14'}
+      - uses: actions/cache@v4
+        with: {path: ~/.cache/huggingface, key: wav2vec2-xlsr53-ar-v1}
+      - name: deps
+        run: |
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          pip install -q torch==2.15.0 torchaudio==2.11.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q transformers==5.27.1 numpy
+      - name: model
+        run: HF_HUB_OFFLINE=0 TRANSFORMERS_OFFLINE=0 python -c "from transformers import Wav2Vec2ForCTC,Wav2Vec2Processor as P;M='jonatasgrosman/wav2vec2-large-xlsr-53-arabic';P.from_pretrained(M);Wav2Vec2ForCTC.from_pretrained(M,use_safetensors=False)"
+      - name: inputs
+        run: |
+          S=${{ inputs.surah }}; N=${S: -3}
+          sudo mkdir -p /home/user/workspace/qgen/cache && sudo chown -R "$USER" /home/user
+          gh release download inputs -p "cache-s$N.json" -O /home/user/workspace/qgen/cache/s$N.json
+          gh release download inputs -p "proj-$S.tar" -D in && mkdir proj && tar -xf in/proj-$S.tar -C proj
+          gh run download ${{ inputs.run }} -n final-$S -D vid
+          ffmpeg -v error -i vid/*.mp4 -vn -ac 1 -ar 16000 v.wav
+      - run: python videocheck.py ${{ inputs.surah }} ${{ matrix.shard }} 4
+      - uses: actions/upload-artifact@v4
+        with: {name: 'vc-${{ inputs.surah }}-${{ matrix.shard }}', path: 'vc*.json', retention-days: 14}
