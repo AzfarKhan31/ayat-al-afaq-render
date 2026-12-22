@@ -68,7 +68,7 @@ if a.shard>=0: print('shard done',a.shard,flush=True); sys.exit(0)
 # full audio track aligned to timeline
 aud=work+'/audio.m4a'
 subprocess.run(['ffmpeg','-v','error','-y','-i',P+'/assets/recitation.mp3','-vn','-af',f"adelay={int(TL['lead']*1000)}:all=1,apad",
-    '-t',f'{N/FPS:.3f}','-c:a','aac','-b:a','160k',aud],check=True)
+    '-t',f'{N/FPS:.3f}','-c:a','aac','-b:a','256k',aud],check=True)
 with open(work+'/cat.txt','w') as f:
     for m in meta: f.write(f"file '{m['file']}'\n")
 import time, re as _re
