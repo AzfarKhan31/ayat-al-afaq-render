@@ -4,7 +4,7 @@ S=$1
 P=${2:-}
 sudo mkdir -p /home/user/workspace && sudo chown -R "$USER" /home/user
 mkdir -p /home/user/workspace/qgen/cache /home/user/workspace/qgen/out/long /home/user/workspace/nufais/audio /home/user/workspace/nufais/timing
-cp align2.py fetch.py align_shard.py /home/user/workspace/qgen/
+cp align2.py fetch.py align_shard.py rc.py repdetect.py repconfirm.py /home/user/workspace/qgen/
 gh release download inputs -p "${P}audio-$S.mp3" -p "${P}timing-$S.json" -p "cache-s$S.json" -D in
 # the runner is single-use: the selected reciter's files go in the standard path
 cp in/${P}audio-$S.mp3 /home/user/workspace/nufais/audio/$S.mp3

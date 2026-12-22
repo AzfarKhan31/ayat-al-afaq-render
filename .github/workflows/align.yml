@@ -47,3 +47,39 @@ jobs:
       - run: python3 merge_align.py $((10#${{ inputs.surah }}))
       - uses: actions/upload-artifact@v4
         with: {name: 'align-${{ inputs.pfx }}${{ inputs.surah }}', path: 's${{ inputs.surah }}_align.json', retention-days: 30}
+  repeats:
+    needs: merge
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    strategy:
+      matrix:
+        shard: [0,1,2,3,4,5,6,7]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.14'}
+      - run: ./align_setup.sh ${{ inputs.surah }} "${{ inputs.pfx }}"
+      - uses: actions/cache@v4
+        with: {path: ~/.cache/huggingface, key: wav2vec2-xlsr53-ar-v1}
+      - name: deps
+        run: |
+          pip install -q torch==2.15.0 torchaudio==2.11.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q transformers==5.27.1 numpy
+      - name: model
+        run: HF_HUB_OFFLINE=0 TRANSFORMERS_OFFLINE=0 python -c "from transformers import Wav2Vec2ForCTC,Wav2Vec2Processor as P;M='jonatasgrosman/wav2vec2-large-xlsr-53-arabic';P.from_pretrained(M);Wav2Vec2ForCTC.from_pretrained(M,use_safetensors=False)"
+      - uses: actions/download-artifact@v4
+        with: {name: 'align-${{ inputs.pfx }}${{ inputs.surah }}', path: /home/user/workspace/qgen/out/long}
+      - name: find and confirm repeated phrases
+        run: cd /home/user/workspace/qgen && python repdetect.py $((10#${{ inputs.surah }})) ${{ matrix.shard }} 8 && python repconfirm.py $((10#${{ inputs.surah }})) && cp out/long/s*_rep*.json $GITHUB_WORKSPACE/
+      - uses: actions/upload-artifact@v4
+        with: {name: 'reppart-${{ matrix.shard }}', path: 's*_rep*.json', retention-days: 3}
+  repmerge:
+    needs: repeats
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {pattern: 'reppart-*', path: reps}
+      - run: python3 merge_rep.py $((10#${{ inputs.surah }}))
+      - uses: actions/upload-artifact@v4
+        with: {name: 'rep-${{ inputs.pfx }}${{ inputs.surah }}', path: 's*_rep*.json', retention-days: 30}
