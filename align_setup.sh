@@ -10,5 +10,6 @@ gh release download inputs -p "${P}audio-$S.mp3" -p "${P}timing-$S.json" -p "cac
 cp in/${P}audio-$S.mp3 /home/user/workspace/nufais/audio/$S.mp3
 cp in/${P}timing-$S.json /home/user/workspace/nufais/timing/$S.json
 cp in/cache-s$S.json /home/user/workspace/qgen/cache/s$S.json
-curl -fsSL -o ff.tar.xz https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-linux64-gpl-8.1.tar.xz
+curl -fsSL --retry 3 -o ff.tar.xz https://github.com/AzfarKhan31/ayat-al-afaq-render/releases/download/inputs/ffmpeg-8.1-linux64-gpl.tar.xz
+echo "f677b65bcfac45f9bb4e9bccef3394fccb516ca63fdc002e9256bd034dd5105d  ff.tar.xz" | sha256sum -c -
 mkdir -p ff && tar -xf ff.tar.xz -C ff --strip-components=1 && echo "$PWD/ff/bin" >> "$GITHUB_PATH"
