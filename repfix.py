@@ -8,7 +8,7 @@ import sys,json,re,difflib,torch,numpy as np; sys.path.insert(0,'/home/user/work
 from align2 import model, norm, load
 from fetch import surah
 import rc
-n=int(sys.argv[1]); only=sys.argv[2:]; s=f'{n:03d}'; O=rc.OUTL; AU=f'{rc.AU}/{s}.mp3'; PEN=8.0; BACK=30
+n=int(sys.argv[1]); only=sys.argv[2:]; s=f'{n:03d}'; O=rc.OUTL; AU=f'{rc.AU}/{s}.mp3'; PEN=4.0; BACK=30
 proc,mod=model(); vocab=proc.tokenizer.get_vocab(); inv={v:k for k,v in vocab.items()}; blank=proc.tokenizer.pad_token_id; sep=vocab['|']
 A=json.load(open(f'{O}/s{s}_align.json')); V=surah(n)['verses']
 try: OLD=json.load(open(f'{O}/s{s}_rep.json'))
@@ -87,7 +87,7 @@ for x,k in enumerate(keys):
             for i in range(len(ws)): A[k]['t'][p+i]=seen[i][0]
             rep=sorted([[i+1,*z] for i in seen for z in seen[i][1:]],key=lambda e:e[1]); R[k]=rep
             same=sorted(e[0] for e in rep)==sorted(old)
-            fixed.append([k,'same' if same else 'NEW' if not old else 'CHANGED',jumps,[e[0] for e in rep],old,round(s1-s0,1),round(per,2),[rep[0][1],rep[-1][2]]]); print('REP',*fixed[-1],flush=True)
+            fixed.append([k,('WEAK ' if per<3 else '')+('same' if same else 'NEW' if not old else 'CHANGED'),jumps,[e[0] for e in rep],old,round(s1-s0,1),round(per,2),[rep[0][1],rep[-1][2]]]); print('REP',*fixed[-1],flush=True)
         elif OLD.get(k): fixed.append([k,'DROPPED',[],[],[e[0] for e in OLD[k]],0,0,[]]); print('REP',*fixed[-1],flush=True)
         exp=pl(''.join(norm(ws[q[0]],vocab) for q in vis)); h=heard(em); H=pl(h); bad=[]
         for op,i1,i2,j1,j2 in difflib.SequenceMatcher(None,exp,H,autojunk=False).get_opcodes():
