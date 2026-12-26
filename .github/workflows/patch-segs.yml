@@ -1,0 +1,51 @@
+name: patch-segs
+on:
+  workflow_dispatch:
+    inputs:
+      surah: {required: true}
+      name: {required: true}
+      runid: {description: 'render-surah run whose segments are reused', required: true}
+      segs: {description: 'space separated segment numbers to re-render', required: true}
+      seglen: {default: '60'}
+      crf: {default: '24'}
+      loopdur: {default: '184.23073'}
+permissions:
+  contents: read
+  actions: read
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  patch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '20'}
+      - run: ./setup.sh
+      - name: inputs
+        run: |
+          gh release download inputs -p "proj-${{ inputs.surah }}.tar" -p loopA.mp4 -D in
+          mkdir proj && tar -xf in/proj-${{ inputs.surah }}.tar -C proj
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: 'seg-*'
+          merge-multiple: true
+          run-id: ${{ inputs.runid }}
+          github-token: ${{ github.token }}
+          path: 'out/${{ inputs.name }}.work'
+      - name: patch and join
+        run: |
+          set -euo pipefail
+          W="out/${{ inputs.name }}.work"
+          for s in ${{ inputs.segs }}; do f=$(printf "$W/seg%03d.mp4" $((10#$s))); test -f "$f"; rm "$f" "$f.ok"; done
+          python3 render.py proj --loop in/loopA.mp4 --loopdur ${{ inputs.loopdur }} --out "out/${{ inputs.name }}" --crf ${{ inputs.crf }} --seglen ${{ inputs.seglen }}
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: final-${{ inputs.surah }}
+          path: |
+            out/${{ inputs.name }}
+            out/${{ inputs.name }}.segs.json
+          retention-days: 30
+          compression-level: 0
